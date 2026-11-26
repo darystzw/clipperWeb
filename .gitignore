@@ -1,0 +1,86 @@
+# ── Runtime data (never commit) ──────────────────────────────────────────────
+
+# SQLite database (holds all clips, reviews, posts, activity)
+*.db
+*.db-shm
+*.db-wal
+
+# Settings file contains local paths; each machine has its own
+settings.json
+
+# Platform OAuth tokens and API credentials
+accounts/
+
+# Cut video clips (can be large and are re-generated from source)
+clips/
+
+# Working directory: downloaded source videos, temp audio, job logs, thumbnails
+work/
+
+# ── Python ────────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Distribution / packaging
+*.egg-info/
+dist/
+build/
+*.egg
+MANIFEST
+
+# Installer logs
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Type checking
+.mypy_cache/
+.pytype/
+.pyre/
+
+# ── Whisper model cache ───────────────────────────────────────────────────────
+# faster-whisper / huggingface download cache (can be several GB)
+models/
+*.bin
+*.safetensors
+*.ot
+
+# ── OS ────────────────────────────────────────────────────────────────────────
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Windows
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+desktop.ini
+$RECYCLE.BIN/
+
+# Linux
+*~
+
+# ── Editors & IDEs ───────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+*.swp
+
+# ── Misc ─────────────────────────────────────────────────────────────────────
+*.log
+*.tmp
+.env
+.env.*
+!.env.example

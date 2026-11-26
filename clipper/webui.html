@@ -1,0 +1,911 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clipper</title>
+<style>
+:root{
+  --bg:#f5f5f2;--bg2:#ecebe6;--card:#fff;--ink:#181816;--mute:#686861;--line:#dfddd6;
+  --ok:#1a7a44;--ok-bg:rgba(26,122,68,.10);
+  --no:#b8382e;--no-bg:rgba(184,56,46,.10);
+  --acc:#2557d6;--acc-bg:rgba(37,87,214,.10);--accink:#fff;
+  --warn:#a16800;--warn-bg:rgba(161,104,0,.11);
+  --chip:#eae8e1;--shadow:0 1px 2px rgba(0,0,0,.04),0 4px 12px rgba(0,0,0,.03);
+  --shadow-lg:0 14px 40px rgba(0,0,0,.22);
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#121211;--bg2:#1a1a18;--card:#1c1c1a;--ink:#eeeeea;--mute:#989890;--line:#2f2f2b;
+  --ok:#49c37e;--ok-bg:rgba(73,195,126,.14);
+  --no:#ef786d;--no-bg:rgba(239,120,109,.14);
+  --acc:#7ca2ff;--acc-bg:rgba(124,162,255,.15);--accink:#0e0e0d;
+  --warn:#e4b44b;--warn-bg:rgba(228,180,75,.14);
+  --chip:#282824;--shadow:0 1px 2px rgba(0,0,0,.25);
+  --shadow-lg:0 18px 48px rgba(0,0,0,.55);
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14.5px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;display:flex;min-height:100vh}
+.num{font-variant-numeric:tabular-nums}
+
+/* Sidebar */
+nav{width:224px;flex:none;border-right:1px solid var(--line);background:var(--card);padding:14px 10px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;transition:width .16s ease}
+body.nav-mini nav{width:64px;padding:14px 8px}
+.nav-head{display:flex;align-items:center;justify-content:space-between;padding:4px 8px 14px;gap:8px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:16px;letter-spacing:-.01em;white-space:nowrap;overflow:hidden}
+body.nav-mini .brand span{display:none}
+.icon-btn{padding:6px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--mute);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.icon-btn:hover{background:var(--bg2);color:var(--ink)}
+.nav-links{display:flex;flex-direction:column;gap:3px;flex:1}
+nav a.nav-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 10px;border-radius:9px;color:var(--mute);text-decoration:none;cursor:pointer;font-weight:500;white-space:nowrap}
+nav a.nav-item:hover{background:var(--bg2);color:var(--ink)}
+nav a.nav-item.on{background:var(--acc-bg);color:var(--acc);font-weight:600}
+nav a.nav-item .nav-l{display:flex;align-items:center;gap:10px;min-width:0}
+body.nav-mini nav a.nav-item{justify-content:center;padding:10px;position:relative}
+body.nav-mini nav a.nav-item .nav-txt{display:none}
+body.nav-mini nav a.nav-item .count{position:absolute;top:4px;right:4px;padding:0 4px;font-size:10px;line-height:15px}
+nav .count{background:var(--acc);color:var(--accink);border-radius:10px;padding:0 7px;font-size:11.5px;line-height:19px;font-weight:600}
+.nav-foot{padding:10px 8px 2px;border-top:1px solid var(--line);font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.nav-mini .nav-foot{text-align:center;padding:10px 0 2px}
+
+/* Main & Topbar */
+.shell{flex:1;min-width:0;display:flex;flex-direction:column}
+.topbar{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line);padding:12px 26px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.topbar h2{margin:0;font-size:20px;font-weight:700;letter-spacing:-.01em}
+.user-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;cursor:pointer}
+.user-pill:hover{border-color:var(--mute)}
+main{flex:1;min-width:0;padding:22px 26px 40px;max-width:1340px;width:100%}
+
+/* Layout primitives */
+h3{margin:20px 0 10px;font-size:15px;font-weight:650}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px;box-shadow:var(--shadow)}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-bottom:16px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;box-shadow:var(--shadow);transition:border-color .15s,transform .12s}
+.stat b{display:block;font-size:26px;line-height:1.15;margin-bottom:2px;font-variant-numeric:tabular-nums}
+.stat span{color:var(--mute);font-size:12.5px}
+.stat.link{cursor:pointer}
+.stat.link:hover{border-color:var(--acc);transform:translateY(-1px)}
+.cols-2{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(300px,1fr);gap:18px;align-items:start}
+.cols-form{display:grid;grid-template-columns:minmax(0,660px) minmax(280px,1fr);gap:20px;align-items:start}
+@media (max-width:1040px){.cols-2,.cols-form{grid-template-columns:1fr}}
+
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row.sp{justify-content:space-between}
+.mute{color:var(--mute)}.small{font-size:12.5px}
+
+/* Controls */
+button,.btn{font:inherit;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 13px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:background .12s,border-color .12s,opacity .12s}
+button:hover:not(:disabled){background:var(--bg2)}
+button.sm{padding:5px 10px;font-size:12.5px;border-radius:7px}
+button.p{background:var(--acc);color:var(--accink);border-color:var(--acc);font-weight:600}
+button.p:hover:not(:disabled){filter:brightness(1.06);background:var(--acc)}
+button.ok{background:var(--ok);color:#fff;border-color:var(--ok);font-weight:600}
+button.ok:hover:not(:disabled){filter:brightness(1.06);background:var(--ok)}
+button.no{background:var(--no);color:#fff;border-color:var(--no);font-weight:600}
+button.no:hover:not(:disabled){filter:brightness(1.06);background:var(--no)}
+button.d{color:var(--no)}
+button:disabled{opacity:.48;cursor:default}
+
+input[type=text],input[type=number],input[type=url],input[type=datetime-local],input[type=search],select,textarea{width:100%;font:inherit;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--acc-bg);border-color:var(--acc)}
+textarea{min-height:84px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+label.f{display:block;margin:12px 0 4px;font-size:12.5px;color:var(--mute);font-weight:500}
+.chk{display:flex;gap:8px;align-items:flex-start;margin:9px 0}.chk input{margin-top:4px}
+
+/* Badges & Status */
+.badge{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:600;background:var(--chip);color:var(--mute)}
+.badge.ok{background:var(--ok-bg);color:var(--ok)}
+.badge.no{background:var(--no-bg);color:var(--no)}
+.badge.warn{background:var(--warn-bg);color:var(--warn)}
+.badge.acc{background:var(--acc-bg);color:var(--acc)}
+.dot{width:7px;height:7px;border-radius:50%;background:currentColor;display:inline-block}
+.dot.pulse{animation:pulse 1.4s infinite ease-in-out}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.8)}}
+
+/* Segmented controls & Tabs */
+.seg{display:inline-flex;background:var(--bg2);padding:3px;border-radius:9px;border:1px solid var(--line);gap:2px}
+.seg button{border:0;background:transparent;padding:5px 11px;border-radius:6px;font-size:13px;color:var(--mute);font-weight:500}
+.seg button.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+
+/* Tables, Code, Chips */
+pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;max-height:220px;overflow:auto;margin:8px 0 0}
+code{background:var(--chip);border-radius:5px;padding:1px 5px;font-size:12.5px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:11.5px;color:var(--mute);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+tr:last-child td{border-bottom:0}
+.chips span{display:inline-block;background:var(--chip);border-radius:6px;padding:2px 8px;margin:2px 4px 2px 0;font-size:12.5px;font-variant-numeric:tabular-nums}.chips span.past{opacity:.42}
+
+/* Clips Workspace */
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.clip-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.clip-card{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:var(--shadow);display:flex;flex-direction:column;transition:border-color .15s,transform .12s}
+.clip-card:hover{border-color:var(--mute);transform:translateY(-1px)}
+.clip-card.sel{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc-bg)}
+.clip-thumb{position:relative;aspect-ratio:9/13;background:#0e0e0d;overflow:hidden;cursor:pointer}
+.clip-thumb img,.clip-thumb video{width:100%;height:100%;object-fit:cover;display:block}
+.clip-thumb .fallback-txt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#999;font-size:12px;padding:12px;text-align:center}
+.clip-ov-top{position:absolute;top:8px;left:8px;right:8px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
+.clip-ov-top>*{pointer-events:auto}
+.clip-ov-bot{position:absolute;bottom:0;left:0;right:0;padding:22px 9px 7px;background:linear-gradient(transparent,rgba(0,0,0,.78));color:#fff;display:flex;justify-content:space-between;align-items:center;font-size:12px;font-variant-numeric:tabular-nums;pointer-events:none}
+.clip-chk{width:18px;height:18px;accent-color:var(--acc);cursor:pointer;margin:0}
+.clip-body{padding:10px 12px 12px;display:flex;flex-direction:column;gap:6px;flex:1}
+.clip-title{font-weight:600;font-size:13.5px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+.clip-title:hover{color:var(--acc)}
+.clip-meta{font-size:12px;color:var(--mute);display:flex;justify-content:space-between;gap:6px}
+.clip-acts{display:flex;gap:6px;margin-top:auto;padding-top:6px;border-top:1px solid var(--line)}
+.clip-acts button{flex:1;padding:5px 6px;font-size:12px}
+.mini-thumb{width:42px;height:56px;border-radius:6px;background:#111;overflow:hidden;flex:none;cursor:pointer}
+.mini-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+
+/* Focus Review */
+.prog-wrap{height:6px;background:var(--bg2);border-radius:999px;overflow:hidden;margin-bottom:14px}
+.prog-fill{height:100%;background:var(--acc);transition:width .2s ease}
+.player{background:#000;border-radius:14px;overflow:hidden;height:min(70vh,650px);aspect-ratio:9/16;max-width:100%;position:relative}
+.player video{width:100%;height:100%;object-fit:contain}
+.two{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start}.two .card{flex:1;min-width:290px;max-width:460px}
+.preview-chips{display:flex;flex-direction:column;gap:4px;margin-top:8px;padding:9px 10px;border-radius:8px;background:var(--bg);border:1px solid var(--line)}
+
+/* Sticky Batch Bar */
+.batch-bar{position:sticky;bottom:14px;z-index:18;background:var(--card);border:1px solid var(--acc);border-radius:12px;padding:10px 14px;box-shadow:var(--shadow-lg);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px}
+
+/* Modal */
+.modal-bg{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.58);display:flex;align-items:center;justify-content:center;padding:18px}
+.modal{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:880px;width:100%;max-height:92vh;overflow:auto;box-shadow:var(--shadow-lg);padding:20px}
+.modal-grid{display:grid;grid-template-columns:minmax(220px,300px) 1fr;gap:20px;align-items:start}
+@media (max-width:720px){.modal-grid{grid-template-columns:1fr}}
+
+kbd{border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:11.5px;color:var(--mute);background:var(--bg)}
+.empty{padding:44px 16px;text-align:center;color:var(--mute)}
+.err{color:var(--no);margin-top:8px}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;z-index:80;display:flex;align-items:center;gap:10px;box-shadow:var(--shadow-lg)}
+#toast.on{opacity:1;pointer-events:auto}
+
+@media (max-width:760px){
+  body{display:block}
+  nav{width:auto!important;height:auto;position:sticky;top:0;z-index:30;padding:8px 10px;border-right:0;border-bottom:1px solid var(--line)}
+  .nav-head,.nav-foot{display:none}
+  .nav-links{flex-direction:row;overflow-x:auto;gap:4px}
+  nav a.nav-item{padding:7px 10px;flex:none}
+  body.nav-mini nav a.nav-item .nav-txt{display:inline}
+  .topbar{padding:10px 14px}
+  main{padding:14px 14px 40px}
+}
+</style></head><body>
+<nav id="nav"></nav>
+<div class="shell">
+  <header class="topbar" id="topbar"></header>
+  <main id="main"></main>
+</div>
+<div id="modal-root"></div>
+<div id="toast"></div>
+<script>
+const TOKEN="__TOKEN__";
+const $=(s,r=document)=>r.querySelector(s);
+const state={view:"",timer:null,mini:localStorage.getItem("clipper_nav_collapsed")==="1"};
+function h(tag,props,...kids){
+  const e=document.createElement(tag);
+  for(const[k,v]of Object.entries(props||{})){
+    if(k==="class")e.className=v;
+    else if(k.slice(0,2)==="on")e.addEventListener(k.slice(2),v);
+    else if(k==="value")e.value=v;
+    else if(k==="checked")e.checked=!!v;
+    else if(k==="disabled")e.disabled=!!v;
+    else if(v===true)e.setAttribute(k,"");
+    else if(v!==false&&v!=null)e.setAttribute(k,v);
+  }
+  for(const c of kids.flat(2)){if(c==null||c===false)continue;e.append(c&&c.nodeType?c:document.createTextNode(String(c)))}
+  return e;
+}
+function svg(pathD,sz=17){
+  const s=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  s.setAttribute("width",sz);s.setAttribute("height",sz);s.setAttribute("viewBox","0 0 24 24");
+  s.setAttribute("fill","none");s.setAttribute("stroke","currentColor");
+  s.setAttribute("stroke-width","2");s.setAttribute("stroke-linecap","round");s.setAttribute("stroke-linejoin","round");
+  for(const d of (Array.isArray(pathD)?pathD:[pathD])){
+    const p=document.createElementNS("http://www.w3.org/2000/svg","path");p.setAttribute("d",d);s.append(p);
+  }
+  return s;
+}
+const ICONS={
+  dashboard:["M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"],
+  newjob:["M12 5v14","M5 12h14"],
+  clips:["M4 6h16v12H4z","M10 9l5 3-5 3V9z"],
+  posting:["M22 2L11 13","M22 2l-7 20-4-9-9-4 20-7z"],
+  accounts:["M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2","M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"],
+  settings:["M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z","M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"],
+  collapse:["M15 18l-6-6 6-6"],
+  expand:["M9 18l6-6-6-6"],
+};
+async function api(path,method,body){
+  const u=localStorage.getItem("clipper_user")||"local";
+  const r=await fetch(path+(path.includes("?")?"&":"?")+"t="+TOKEN,{method:method||"GET",headers:{"Content-Type":"application/json","X-Token":TOKEN,"X-User":u},body:body===undefined?undefined:JSON.stringify(body)});
+  let d={};try{d=await r.json()}catch(e){}
+  if(!r.ok)throw new Error(d.error||("HTTP "+r.status));return d;
+}
+let toastT;
+function toast(msg,bad,actionLabel,actionFn){
+  const t=$("#toast");
+  t.style.background=bad?"var(--no)":"var(--ink)";
+  t.style.color=bad?"#fff":"var(--bg)";
+  const btn=actionLabel&&actionFn?h("button",{class:"sm",style:"background:rgba(255,255,255,.18);color:inherit;border-color:rgba(255,255,255,.3)",onclick:()=>{t.classList.remove("on");actionFn()}},actionLabel):null;
+  t.replaceChildren(h("span",{},msg),btn);
+  t.classList.add("on");
+  clearTimeout(toastT);
+  toastT=setTimeout(()=>t.classList.remove("on"),bad?3800:(actionLabel?4500:1800));
+}
+const hm=iso=>new Date(iso).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
+const when=ts=>ts?new Date(ts*1000).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}):"";
+const fmtSec=s=>{s=Math.max(0,Math.round(s||0));const h0=Math.floor(s/3600),m=Math.floor((s%3600)/60),sc=s%60;return h0?(h0+":"+String(m).padStart(2,"0")+":"+String(sc).padStart(2,"0")):(m+":"+String(sc).padStart(2,"0"))};
+function errBox(e){return h("div",{class:"err"},String(e.message||e))}
+async function guard(btn,fn){const old=btn.textContent;btn.disabled=true;try{await fn()}catch(e){toast(e.message||String(e),true)}finally{btn.disabled=false;btn.textContent=old}}
+function tomorrowMorning(){const d=new Date();d.setDate(d.getDate()+1);d.setHours(9,0,0,0);const p=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+"T09:00"}
+
+/* ---------------- navigation ---------------- */
+const VIEWS=[["dashboard","Dashboard"],["newjob","New job"],["clips","Clips"],["posting","Posting"],["accounts","Accounts"],["settings","Settings"]];
+let pending=0,version="";
+function drawNav(){
+  document.body.classList.toggle("nav-mini",state.mini);
+  const n=$("#nav");
+  const toggleBtn=h("button",{class:"icon-btn",title:state.mini?"Expand sidebar":"Collapse sidebar",onclick:()=>{state.mini=!state.mini;localStorage.setItem("clipper_nav_collapsed",state.mini?"1":"0");drawNav()}},svg(state.mini?ICONS.expand:ICONS.collapse,16));
+  const head=h("div",{class:"nav-head"},h("div",{class:"brand"},svg(ICONS.clips,18),h("span",{},"Clipper")),toggleBtn);
+  const links=h("div",{class:"nav-links"},...VIEWS.map(([k,l])=>h("a",{class:"nav-item"+(state.view===k?" on":""),title:l,onclick:()=>show(k)},
+    h("span",{class:"nav-l"},svg(ICONS[k],17),h("span",{class:"nav-txt"},l)),
+    k==="clips"&&pending?h("span",{class:"count num"},pending):null)));
+  const foot=version?h("div",{class:"nav-foot"},state.mini?("v"+version):("Clipper v"+version)):null;
+  n.replaceChildren(head,links,foot);
+  drawTopbar();
+}
+function drawTopbar(){
+  const tb=$("#topbar");if(!tb)return;
+  const u=localStorage.getItem("clipper_user")||"local";
+  const label=(VIEWS.find(v=>v[0]===state.view)||["","Clipper"])[1];
+  const ubtn=h("button",{class:"user-pill",title:"Switch active user for activity log",onclick:()=>{const v=prompt("Your name for activity history:",u);if(v!==null){localStorage.setItem("clipper_user",v.trim()||"local");drawTopbar()}}},svg(ICONS.accounts,14),h("span",{},u));
+  const cta=state.view!=="newjob"?h("button",{class:"p sm",onclick:()=>show("newjob")},svg(ICONS.newjob,14),"New job"):null;
+  tb.replaceChildren(h("h2",{},label),h("div",{class:"row"},cta,ubtn));
+}
+async function refreshPending(){try{const s=await api("/api/status");pending=s.review.pending||0;version=s.version;drawNav()}catch(e){}}
+let reloadSchedules=null;
+function show(name,opts){
+  if(name==="review")name="clips";
+  reloadSchedules=null;
+  if(!VIEWS.some(v=>v[0]===name))name="dashboard";
+  clearInterval(state.timer);state.timer=null;state.view=name;state.act=null;
+  history.replaceState(null,"","#"+name);
+  const main=$("#main");main.replaceChildren();drawNav();
+  VIEWS_FN[name](main,opts||{}).catch(e=>main.append(errBox(e)));
+  refreshPending();
+}
+function every(ms,fn){state.timer=setInterval(()=>fn().catch(()=>{}),ms)}
+
+/* ---------------- clip detail modal ---------------- */
+function closeModal(){$("#modal-root").replaceChildren();state.modalOpen=false}
+async function openClipModal(clipId,onChanged){
+  const root=$("#modal-root");
+  state.modalOpen=true;
+  root.replaceChildren(h("div",{class:"modal-bg",onclick:e=>{if(e.target===e.currentTarget)closeModal()}},h("div",{class:"modal"},h("div",{class:"mute"},"Loading clip #"+clipId+"…"))));
+  try{
+    const [allClips,ac,pinned,posts]=await Promise.all([api("/api/clips?review=all"),api("/api/accounts"),api("/api/scheduled_posts"),api("/api/posts")]);
+    const c=allClips.find(x=>x.id===clipId);
+    if(!c){closeModal();toast("Clip #"+clipId+" not found",true);return}
+    const accts=(ac.accounts||[]).filter(a=>a.enabled);
+    const v=h("video",{src:"/video/"+c.id+"?t="+TOKEN,controls:true,autoplay:true,loop:true,playsinline:true,style:"width:100%;max-height:66vh;border-radius:10px;background:#000"});
+    const title=h("input",{type:"text",maxlength:"2200",value:c.title||c.hook||""});
+    const preview=h("div",{class:"preview-chips small mute"});
+    const syncPreview=()=>{
+      const base=title.value.trim()||(c.hook||("Highlight #"+c.id));
+      preview.replaceChildren(accts.length?h("div",{},"Will post as:"):h("div",{},"Add/enable an account to preview platform titles."),
+        ...accts.slice(0,4).map(a=>h("div",{},h("b",{},a.platform),": ",(a.platform==="youtube"&&!title.value.trim()?base+" #Shorts":base).slice(0,65))));
+    };
+    title.oninput=syncPreview;syncPreview();
+    const doSave=async rev=>{
+      const t=title.value.trim();
+      const edited=t&&t!==(c.hook||"")&&t!==(c.title||"");
+      await api("/api/clips/"+c.id,"POST",{review:rev||c.review,title:edited?t:undefined});
+      toast(rev?("Marked "+rev):"Title saved");
+      closeModal();refreshPending();if(onChanged)await onChanged();
+    };
+    const pinAcc=h("select",{},...accts.map(a=>h("option",{value:a.id},a.label+" ("+a.platform+")")));
+    const pinAt=h("input",{type:"datetime-local",value:tomorrowMorning()});
+    const pinBtn=h("button",{class:"sm",onclick:()=>guard(pinBtn,async()=>{
+      if(c.review!=="approved")await api("/api/clips/"+c.id,"POST",{review:"approved"});
+      await api("/api/scheduled_posts","POST",{clip_id:c.id,account_id:pinAcc.value,post_at:pinAt.value});
+      toast("Pinned for "+pinAcc.value);closeModal();refreshPending();if(onChanged)await onChanged();
+    })},"Pin to slot");
+    const pinAllBtn=accts.length>1?h("button",{class:"sm",onclick:()=>guard(pinAllBtn,async()=>{
+      if(c.review!=="approved")await api("/api/clips/"+c.id,"POST",{review:"approved"});
+      const base=new Date(pinAt.value).getTime()/1000;
+      for(let k=0;k<accts.length;k++)await api("/api/scheduled_posts","POST",{clip_id:c.id,account_id:accts[k].id,post_at:base+k*7200});
+      toast("Pinned across "+accts.length+" accounts");closeModal();refreshPending();if(onChanged)await onChanged();
+    })},"Pin to all (+2h each)"):null;
+    const clipPinned=(pinned||[]).filter(p=>p.clip_id===c.id&&p.status==="pending");
+    const clipPosts=(posts||[]).filter(p=>p.clip_id===c.id);
+    const revCls={approved:"ok",rejected:"no",pending:"warn"}[c.review]||"";
+    const info=h("div",{},
+      h("div",{class:"row sp",style:"margin-bottom:8px"},
+        h("div",{class:"row"},h("b",{},"Clip #"+c.id),h("span",{class:"badge "+revCls},c.review),h("span",{class:"badge num"},"score "+c.score.toFixed(1))),
+        h("button",{class:"sm",onclick:closeModal},"Close")),
+      h("div",{class:"small mute num"},c.source+" · "+fmtSec(c.start_s)+"–"+fmtSec(c.end_s)+" ("+Math.round(c.end_s-c.start_s)+"s)"+(c.reviewed_by?" · reviewed by "+c.reviewed_by:"")),
+      h("label",{class:"f"},"Title / caption"),title,preview,
+      h("label",{class:"f"},"Opening hook"),h("div",{class:"small"},c.hook||"(no transcript)"),
+      h("div",{class:"row",style:"margin-top:14px"},
+        h("button",{class:"ok",onclick:e=>guard(e.target,()=>doSave("approved"))},"Approve"),
+        h("button",{class:"no",onclick:e=>guard(e.target,()=>doSave("rejected"))},"Reject"),
+        h("button",{onclick:e=>guard(e.target,()=>doSave(null))},"Save title")),
+      accts.length?h("details",{style:"margin-top:14px"},h("summary",{class:"small"},"Pin to a specific post time"),
+        h("label",{class:"f"},"Account"),pinAcc,h("label",{class:"f"},"Post at"),pinAt,
+        h("div",{class:"row",style:"margin-top:8px"},pinBtn,pinAllBtn)):null,
+      clipPinned.length?h("div",{style:"margin-top:12px"},h("div",{class:"small mute"},"Pinned slots:"),...clipPinned.map(p=>h("div",{class:"small"},p.account_id+" at "+when(p.post_at)))):null,
+      clipPosts.length?h("div",{style:"margin-top:10px"},h("div",{class:"small mute"},"Post history:"),...clipPosts.map(p=>h("div",{class:"small"},p.account_id+" · "+p.status+" · "+when(p.posted_at)))):null
+    );
+    root.replaceChildren(h("div",{class:"modal-bg",onclick:e=>{if(e.target===e.currentTarget)closeModal()}},h("div",{class:"modal"},h("div",{class:"modal-grid"},v,info))));
+  }catch(e){closeModal();toast(e.message||String(e),true)}
+}
+
+/* ---------------- dashboard ---------------- */
+async function viewDashboard(root){
+  const box=h("div");root.append(box);
+  async function paint(){
+    const [st,jobs,schedules,activity]=await Promise.all([api("/api/status"),api("/api/jobs"),api("/api/schedules"),api("/api/activity")]);
+    pending=st.review.pending||0;version=st.version;drawNav();
+    const nodes=[];
+    nodes.push(h("div",{class:"grid"},
+      h("div",{class:"stat link",onclick:()=>show("clips",{tab:"pending"})},h("b",{},st.review.pending||0),h("span",{},"Waiting for review")),
+      h("div",{class:"stat link",onclick:()=>show("clips",{tab:"approved"})},h("b",{},st.review.approved||0),h("span",{},"Approved")),
+      h("div",{class:"stat link",onclick:()=>show("posting")},h("b",{},st.posted_today),h("span",{},"Posted today")),
+      h("div",{class:"stat"},h("b",{},st.posted_total),h("span",{},"Posted total")),
+      h("div",{class:"stat"},h("b",{},st.running_jobs),h("span",{},"Jobs running"))));
+    if(!st.accounts)nodes.push(h("div",{class:"card"},h("b",{},"Next step: add an account. "),"Clips are ready to cut, but nothing can post until an account is connected. ",h("a",{href:"#accounts",onclick:e=>{e.preventDefault();show("accounts")}},"Open Accounts")));
+    const missing=st.tools.filter(t=>!t.ok);
+    if(missing.length)nodes.push(h("div",{class:"card"},h("b",{},"Missing tools"),h("div",{class:"small mute"},"Install what you need for the features you use."),
+      h("table",{},...missing.map(t=>h("tr",{},h("td",{},t.name),h("td",{},h("code",{},t.hint)))))));
+    const left=[];
+    left.push(h("h3",{style:"margin-top:0"},"Jobs"));
+    if(!jobs.length)left.push(h("div",{class:"card empty"},"No jobs yet. Start one from “New job”."));
+    for(const j of jobs)left.push(jobCard(j));
+    const right=[];
+    const waiting=(schedules||[]).filter(s=>s.status==="pending"||s.status==="starting");
+    right.push(h("h3",{style:"margin-top:0"},"Scheduled"));
+    if(!waiting.length)right.push(h("div",{class:"card small mute"},"No scheduled jobs waiting."));
+    else for(const s of waiting)right.push(scheduleCard(s));
+    right.push(h("h3",{},"Recent activity"));
+    if(activity&&activity.length){
+      right.push(h("div",{class:"card"},h("table",{},...activity.slice(0,12).map(a=>h("tr",{},
+        h("td",{class:"small"},h("b",{},a.user)),
+        h("td",{class:"small"},a.action),
+        h("td",{class:"small mute"},(a.detail||"").slice(0,38)),
+        h("td",{class:"small mute num"},when(a.created_at)))))));
+    }else right.push(h("div",{class:"card small mute"},"No activity recorded yet."));
+    nodes.push(h("div",{class:"cols-2"},h("div",{},...left),h("div",{},...right)));
+    nodes.push(h("div",{class:"small mute",style:"margin-top:16px"},"Clipper v"+st.version+" · "+st.code_dir));
+    box.replaceChildren(...nodes);
+  }
+  await paint();every(3000,paint);
+}
+function jobCard(j){
+  const cls={running:"warn",finished:"ok",failed:"no",stopped:""}[j.status];
+  const took=j.ended?Math.max(0,Math.round(j.ended-j.started)):null;
+  const dur=took==null?"":" · "+(took>=60?Math.floor(took/60)+"m ":"")+(took%60)+"s";
+  const emptyEnded=!j.tail.length&&j.status!=="running";
+  const pre=h("pre",{},j.tail.length?j.tail.join("\n"):emptyEnded?"This job ended without printing output.":"(no output yet)");
+  return h("div",{class:"card"},h("div",{class:"row sp"},
+    h("div",{},h("b",{},"#"+j.id+" "+j.label)," ",h("span",{class:"badge "+cls},j.status==="running"?h("span",{class:"dot pulse"}):null,j.status),
+      h("div",{class:"small mute num"},"started "+when(j.started)+dur)),
+    h("div",{class:"row"},
+      h("button",{class:"sm",onclick:async e=>{const l=await api("/api/jobs/"+j.id+"/log?n=400");pre.textContent=l.lines.join("\n")||"(empty)";pre.style.maxHeight="60vh"}},"Full log"),
+      j.status==="running"?h("button",{class:"sm d",onclick:e=>guard(e.target,async()=>{await api("/api/jobs/"+j.id+"/stop","POST",{});toast("Stopped")})},"Stop"):null,
+      j.status==="failed"||j.status==="stopped"?h("button",{class:"sm p",onclick:e=>guard(e.target,async()=>{await api("/api/jobs/"+j.id+"/retry","POST",{});toast("Retrying (downloads resume)")})},"Retry"):null)),
+    pre,
+    j.suggest&&j.status==="finished"&&j.suggestions&&j.suggestions.length?suggestBox(j):null);
+}
+function suggestBox(j){
+  const rows=j.suggestions.map(s=>{
+    const chk=h("input",{type:"checkbox",checked:true});
+    const st=h("input",{type:"text",value:s.start,style:"width:95px"});
+    const en=h("input",{type:"text",value:s.end,style:"width:95px"});
+    return {chk,st,en,s};
+  });
+  const selAll=h("input",{type:"checkbox",checked:true,onchange:()=>rows.forEach(r=>r.chk.checked=selAll.checked)});
+  const tbl=h("table",{style:"margin-top:6px"},
+    h("tr",{},h("th",{},selAll),h("th",{},"Start"),h("th",{},"End"),h("th",{},"Score"),h("th",{},"Why")),
+    ...rows.map(r=>h("tr",{},
+      h("td",{},r.chk),h("td",{},r.st),h("td",{},r.en),
+      h("td",{class:"num"},r.s.score.toFixed(1)),
+      h("td",{class:"small mute"},r.s.reason||"loud moment"))));
+  const at=h("input",{type:"datetime-local",value:tomorrowMorning()});
+  function cutBody(){
+    const ranges=rows.filter(r=>r.chk.checked).map(r=>r.st.value.trim()+"-"+r.en.value.trim()).join("\n");
+    const body=Object.assign({},j.opts||{},{kind:"vod",ranges});
+    delete body.suggest;return body;
+  }
+  const cut=h("button",{class:"p sm"},"Cut selected");
+  cut.onclick=()=>guard(cut,async()=>{await api("/api/jobs","POST",cutBody());toast("Cutting selected times");show("dashboard")});
+  const later=h("button",{class:"sm"},"Schedule selected");
+  later.onclick=()=>guard(later,async()=>{const body=cutBody();body.run_at=at.value;await api("/api/schedules","POST",body);toast("Scheduled");show("newjob")});
+  return h("div",{style:"margin-top:12px;padding-top:10px;border-top:1px solid var(--line)"},
+    h("div",{class:"small mute"},"Recommended cut list. Edit times or untick any you don’t want, then cut now or schedule."),
+    tbl,h("label",{class:"f"},"Cut them at"),at,h("div",{class:"row",style:"margin-top:8px"},cut,later));
+}
+function scheduleCard(s){
+  const cls={pending:"warn",starting:"warn",started:"ok",failed:"no",cancelled:""}[s.status]||"";
+  const what=s.suggest?"Find moments":(s.ranges?"Cut "+s.ranges:"Clip");
+  const rep=s.repeat&&s.repeat!=="once"?h("span",{class:"badge acc"},s.repeat):null;
+  return h("div",{class:"card"},h("div",{class:"row sp"},
+    h("div",{},h("b",{},what)," ",h("span",{class:"badge "+cls},s.status)," ",rep,
+      h("div",{class:"small mute num"},when(s.run_at)+" · "+(s.source||"")),
+      s.error?h("div",{class:"err small"},s.error):null),
+    s.status==="pending"?h("button",{class:"sm d",onclick:e=>guard(e.target,async()=>{await api("/api/schedules/"+s.id+"/cancel","POST",{});toast("Cancelled");if(reloadSchedules)await reloadSchedules()})},"Cancel"):null));
+}
+
+/* ---------------- new job ---------------- */
+async function viewNewJob(root){
+  const {schema,values:v}=await api("/api/settings");
+  let kind="vod";
+  const src=h("input",{type:"text",placeholder:"https://… or C:\\Videos\\stream.mp4"});
+  const name=h("input",{type:"text",placeholder:"optional, e.g. streamA"});
+  const times=h("textarea",{rows:"3",placeholder:"1:12:04-1:12:48, 5:10-5:40"});
+  const cap=h("input",{type:"checkbox",checked:v.captions}),hook=h("input",{type:"checkbox",checked:v.hook_trim});
+  const auto=h("input",{type:"checkbox",checked:!v.require_review});
+  const thr=h("input",{type:"number",step:"0.1",min:"1",max:"10",value:v.threshold});
+  const modelChoices=(schema.find(f=>f.key==="caption_model")||{choices:["small"]}).choices;
+  const modelHint={tiny:"tiny — fastest, roughest",base:"base — quick",small:"small — recommended",medium:"medium — clearer, slower","large-v3":"large — most accurate, slowest"};
+  const model=h("select",{},...modelChoices.map(m=>h("option",{value:m,selected:m===v.caption_model},modelHint[m]||m)));
+  const lang=h("input",{type:"text",placeholder:"auto",value:v.caption_language||""});
+  const tw=h("input",{type:"text",placeholder:"channel name"}),yt=h("input",{type:"text",placeholder:"watch link or video id"});
+  const liveOnly=h("div",{style:"display:none"},h("label",{class:"f"},"Twitch chat channel (chat spikes count as highlights)"),tw,h("label",{class:"f"},"YouTube live chat (watch link or id)"),yt);
+  const timesBox=h("div",{},h("label",{class:"f"},"Exact times (optional)"),times,h("div",{class:"small mute"},"Leave empty to auto-pick moments, or enter times to cut only those ranges."));
+  const whenAt=h("input",{type:"datetime-local",value:tomorrowMorning()});
+  const repeatSel=h("select",{},h("option",{value:"once"},"Once"),h("option",{value:"daily"},"Daily"),h("option",{value:"weekdays"},"Weekdays (Mon–Fri)"));
+  const presetSel=h("select",{style:"flex:1"});
+  const presetLoad=h("button",{class:"sm"},"Load");
+  const presetSave=h("button",{class:"sm"},"Save preset");
+  const presetDel=h("button",{class:"sm d"},"Delete");
+  let presets=[];
+  async function loadPresets(){
+    presets=await api("/api/presets");
+    presetSel.replaceChildren(h("option",{value:""},"-- Saved presets --"),...presets.map(p=>h("option",{value:String(p.id)},p.name)));
+  }
+  presetLoad.onclick=()=>{
+    const p=presets.find(x=>String(x.id)===presetSel.value);if(!p)return;
+    const o=p.opts||{};
+    setKind(o.kind==="live"?"live":"vod");
+    src.value=o.source||"";name.value=o.name||"";times.value=o.ranges||"";
+    cap.checked=!!o.captions;hook.checked=!!o.hook_trim;auto.checked=!!o.auto_approve;
+    if(o.threshold!=null)thr.value=o.threshold;
+    if(o.caption_model)model.value=o.caption_model;
+    lang.value=o.caption_language||"";tw.value=o.twitch_chat||"";yt.value=o.youtube_chat||"";
+    toast("Loaded preset: "+p.name);
+  };
+  presetSave.onclick=()=>guard(presetSave,async()=>{
+    const pname=prompt("Preset name (e.g. StreamerA):","");if(!pname||!pname.trim())return;
+    await api("/api/presets","POST",{name:pname.trim(),opts:jobBody()});
+    toast("Preset saved");await loadPresets();
+  });
+  presetDel.onclick=()=>guard(presetDel,async()=>{
+    if(!presetSel.value)return;
+    await api("/api/presets/"+presetSel.value+"/delete","POST",{});
+    toast("Preset deleted");await loadPresets();
+  });
+  const hint=h("div",{class:"small mute"});
+  const kindBox=h("div",{class:"seg"});
+  const find=h("button",{},"Find moments");
+  function jobBody(){
+    const body={kind,source:src.value,name:name.value,captions:cap.checked,hook_trim:hook.checked,auto_approve:auto.checked,threshold:thr.value,caption_model:model.value,caption_language:lang.value};
+    if(kind==="vod"&&times.value.trim())body.ranges=times.value.trim();
+    if(kind==="live"){body.twitch_chat=tw.value;body.youtube_chat=yt.value}
+    return body;
+  }
+  function setKind(k){
+    kind=k;
+    kindBox.replaceChildren(...[["vod","Video or old stream"],["live","Live stream"]].map(([kk,l])=>h("button",{class:kind===kk?"on":"",onclick:()=>setKind(kk)},l)));
+    liveOnly.style.display=k==="live"?"block":"none";timesBox.style.display=k==="vod"?"block":"none";find.style.display=k==="vod"?"":"none";
+    hint.textContent=k==="live"?"Paste a live stream link (Twitch, YouTube, Kick…). Clips cut as moments happen.":"Paste a video link (YouTube, Twitch VOD…) or local file path.";
+  }
+  setKind("vod");
+  const go=h("button",{class:"p"},"Start");
+  go.onclick=()=>guard(go,async()=>{await api("/api/jobs","POST",jobBody());toast("Job started");show("dashboard")});
+  find.onclick=()=>guard(find,async()=>{const body=jobBody();delete body.ranges;body.suggest=true;await api("/api/jobs","POST",body);toast("Looking for moments");show("dashboard")});
+  const later=h("button",{},"Schedule");
+  const upcoming=h("div");
+  async function loadUpcoming(){
+    const rows=await api("/api/schedules");
+    const waiting=rows.filter(s=>s.status==="pending"||s.status==="starting"||s.status==="failed");
+    const kids=[h("h3",{style:"margin-top:0"},"Upcoming")];
+    if(!waiting.length)kids.push(h("div",{class:"card empty"},"Nothing scheduled yet."));
+    else kids.push(...waiting.map(scheduleCard));
+    upcoming.replaceChildren(...kids);
+  }
+  later.onclick=()=>guard(later,async()=>{
+    const body=jobBody();body.run_at=whenAt.value;body.repeat=repeatSel.value;
+    await api("/api/schedules","POST",body);toast("Scheduled");whenAt.value=tomorrowMorning();await loadUpcoming();
+  });
+  const formCard=h("div",{class:"card"},
+    h("label",{class:"f",style:"margin-top:0"},"Presets"),h("div",{class:"row"},presetSel,presetLoad,presetSave,presetDel),
+    h("label",{class:"f"},"Source type"),kindBox,
+    h("label",{class:"f"},"Link or file"),src,hint,
+    h("label",{class:"f"},"Name"),name,timesBox,
+    h("div",{class:"row"},h("div",{style:"flex:2;min-width:190px"},h("label",{class:"f"},"When (for Schedule)"),whenAt),
+      h("div",{style:"flex:1;min-width:140px"},h("label",{class:"f"},"Repeat"),repeatSel)),
+    h("div",{class:"chk"},cap,h("div",{},"Burn in captions",h("div",{class:"small mute"},"Needs Whisper. First run downloads the model."))),
+    h("div",{class:"chk"},hook,h("div",{},"Start each clip on its strongest sentence",h("div",{class:"small mute"},"Also needs Whisper."))),
+    h("div",{class:"chk"},auto,h("div",{},"Skip my approval",h("div",{class:"small mute"},"Not recommended. Posts without review."))),
+    h("details",{style:"margin-top:10px"},h("summary",{class:"small"},"More options"),
+      h("label",{class:"f"},"Detection threshold (lower finds more moments)"),thr,
+      h("label",{class:"f"},"Whisper model"),model,h("label",{class:"f"},"Caption language"),lang,liveOnly),
+    h("div",{class:"small mute",style:"margin-top:12px"},"Only clip content you own or have permission to use."),
+    h("div",{class:"row",style:"margin-top:14px"},go,find,later));
+  root.append(h("div",{class:"cols-form"},formCard,upcoming));
+  reloadSchedules=loadUpcoming;
+  await Promise.all([loadUpcoming(),loadPresets()]);
+}
+
+/* ---------------- clips workspace (grid + focus review + batch table) ---------------- */
+async function viewClips(root,opts){
+  let tab=opts.tab||"pending",mode=localStorage.getItem("clipper_clips_mode")||"grid";
+  let allClips=[],accts=[],pinnedIds=new Set(),selected=new Set(),i=0;
+  let searchQ="",sourceF="",sortBy="score",speed=1;
+  const toolbar=h("div",{class:"toolbar"});
+  const filters=h("div",{class:"row",style:"margin-bottom:14px"});
+  const body=h("div");
+  const batchMount=h("div");
+  root.append(toolbar,filters,body,batchMount);
+
+  function thumbEl(c){
+    const img=h("img",{src:"/thumb/"+c.id+"?t="+TOKEN,alt:"Clip #"+c.id,loading:"lazy"});
+    const wrap=h("div",{class:"clip-thumb"},img);
+    img.onerror=()=>{img.remove();const vid=h("video",{src:"/video/"+c.id+"?t="+TOKEN,preload:"metadata",muted:true,playsinline:true});
+      vid.onerror=()=>{vid.remove();wrap.append(h("div",{class:"fallback-txt"},"Clip #"+c.id))};wrap.prepend(vid)};
+    let hv=null;
+    wrap.onmouseenter=()=>{if(mode!=="grid")return;hv=h("video",{src:"/video/"+c.id+"?t="+TOKEN,autoplay:true,muted:true,loop:true,playsinline:true,style:"position:absolute;inset:0;width:100%;height:100%;object-fit:cover"});wrap.prepend(hv)};
+    wrap.onmouseleave=()=>{if(hv){hv.remove();hv=null}};
+    return wrap;
+  }
+
+  function filtered(){
+    let list=tab==="all"?allClips.slice():allClips.filter(c=>c.review===tab);
+    if(sourceF)list=list.filter(c=>c.source===sourceF);
+    if(searchQ){const q=searchQ.toLowerCase();list=list.filter(c=>("#"+c.id+" "+(c.title||"")+" "+(c.hook||"")+" "+c.source).toLowerCase().includes(q))}
+    if(sortBy==="score")list.sort((a,b)=>b.score-a.score);
+    else if(sortBy==="newest")list.sort((a,b)=>(b.created_at||b.id)-(a.created_at||a.id));
+    else if(sortBy==="duration")list.sort((a,b)=>(b.end_s-b.start_s)-(a.end_s-a.start_s));
+    else if(sortBy==="source")list.sort((a,b)=>(a.source||"").localeCompare(b.source||"")||b.score-a.score);
+    return list;
+  }
+
+  async function load(){
+    const [cl,ac,sp]=await Promise.all([api("/api/clips?review=all"),api("/api/accounts"),api("/api/scheduled_posts")]);
+    allClips=cl;accts=(ac.accounts||[]).filter(a=>a.enabled);
+    pinnedIds=new Set((sp||[]).filter(p=>p.status==="pending").map(p=>p.clip_id));
+    selected=new Set([...selected].filter(id=>allClips.some(c=>c.id===id)));
+    drawControls();draw();
+  }
+
+  function drawControls(){
+    const counts={all:allClips.length,pending:0,approved:0,rejected:0};
+    for(const c of allClips)if(counts[c.review]!=null)counts[c.review]++;
+    const tabs=h("div",{class:"seg"},...[["pending","Pending"],["approved","Approved"],["rejected","Rejected"],["all","All"]].map(([k,l])=>
+      h("button",{class:tab===k?"on":"",onclick:()=>{tab=k;i=0;selected.clear();drawControls();draw()}},l+" ("+counts[k]+")")));
+    const modes=h("div",{class:"seg"},...[["grid","Grid"],["single","Focus review"],["table","Table"]].map(([k,l])=>
+      h("button",{class:mode===k?"on":"",onclick:()=>{mode=k;localStorage.setItem("clipper_clips_mode",k);drawControls();draw()}},l)));
+    const purge=tab==="rejected"&&counts.rejected?h("button",{class:"sm d",onclick:e=>guard(e.target,async()=>{
+      if(!confirm("Delete all "+counts.rejected+" rejected clip files from disk?"))return;
+      const r=await api("/api/clips/purge_rejected","POST",{});
+      toast("Deleted "+r.deleted+" clip(s), "+r.files_removed+" file(s)");await load();refreshPending();
+    })},"Delete rejected files"):null;
+    toolbar.replaceChildren(tabs,h("div",{class:"row"},purge,modes));
+
+    const sources=[...new Set(allClips.map(c=>c.source).filter(Boolean))].sort();
+    const qIn=h("input",{type:"search",placeholder:"Search title, hook, source, #id…",value:searchQ,style:"flex:2;min-width:200px",oninput:e=>{searchQ=e.target.value;i=0;draw()}});
+    const srcSel=h("select",{style:"flex:1;min-width:150px",onchange:e=>{sourceF=e.target.value;i=0;draw()}},
+      h("option",{value:""},"All sources"),...sources.map(s=>h("option",{value:s,selected:s===sourceF},s)));
+    const sortSel=h("select",{style:"width:165px",onchange:e=>{sortBy=e.target.value;i=0;draw()}},
+      h("option",{value:"score",selected:sortBy==="score"},"Sort: Top score"),
+      h("option",{value:"newest",selected:sortBy==="newest"},"Sort: Newest"),
+      h("option",{value:"duration",selected:sortBy==="duration"},"Sort: Longest"),
+      h("option",{value:"source",selected:sortBy==="source"},"Sort: Source"));
+    filters.replaceChildren(qIn,srcSel,sortSel);
+  }
+
+  async function quickReview(c,rev){
+    const prev=c.review;
+    await api("/api/clips/"+c.id,"POST",{review:rev});
+    c.review=rev;
+    toast("Marked "+rev,false,"Undo",async()=>{await api("/api/clips/"+c.id,"POST",{review:prev});await load();refreshPending()});
+    drawControls();draw();refreshPending();
+  }
+
+  function drawBatchBar(list){
+    if(!selected.size){batchMount.replaceChildren();return}
+    const ids=[...selected];
+    const bulk=rev=>btn=>guard(btn,async()=>{await api("/api/clips/bulk","POST",{ids,review:rev});toast(rev+" "+ids.length+" clip(s)");selected.clear();await load();refreshPending()});
+    batchMount.replaceChildren(h("div",{class:"batch-bar"},
+      h("div",{class:"row"},h("b",{class:"num"},ids.length+" selected"),
+        h("button",{class:"sm",onclick:()=>{list.forEach(c=>selected.add(c.id));draw()}},"Select all ("+list.length+")"),
+        h("button",{class:"sm",onclick:()=>{selected.clear();draw()}},"Clear")),
+      h("div",{class:"row"},
+        h("button",{class:"ok sm",onclick:e=>bulk("approved")(e.target)},"Approve selected"),
+        h("button",{class:"no sm",onclick:e=>bulk("rejected")(e.target)},"Reject selected"))));
+  }
+
+  function drawGrid(list){
+    if(!list.length){body.append(h("div",{class:"card empty"},"No clips match this filter."));drawBatchBar(list);return}
+    body.append(h("div",{class:"clip-grid"},...list.map(c=>{
+      const revCls={approved:"ok",rejected:"no",pending:"warn"}[c.review]||"";
+      const chk=h("input",{type:"checkbox",class:"clip-chk",checked:selected.has(c.id),onchange:e=>{if(e.target.checked)selected.add(c.id);else selected.delete(c.id);card.classList.toggle("sel",e.target.checked);drawBatchBar(list)}});
+      const wrap=thumbEl(c);
+      wrap.onclick=e=>{if(e.target===chk)return;openClipModal(c.id,load)};
+      wrap.append(
+        h("div",{class:"clip-ov-top"},chk,h("div",{class:"row",style:"gap:4px"},
+          pinnedIds.has(c.id)?h("span",{class:"badge acc"},"pinned"):null,
+          h("span",{class:"badge "+revCls},c.review))),
+        h("div",{class:"clip-ov-bot"},h("span",{},fmtSec(c.end_s-c.start_s)),h("span",{},"★ "+c.score.toFixed(1))));
+      const card=h("div",{class:"clip-card"+(selected.has(c.id)?" sel":"")},wrap,
+        h("div",{class:"clip-body"},
+          h("div",{class:"clip-title",onclick:()=>openClipModal(c.id,load)},c.title||c.hook||("Highlight #"+c.id)),
+          h("div",{class:"clip-meta"},h("span",{},c.source),h("span",{class:"num"},"#"+c.id)),
+          h("div",{class:"clip-acts"},
+            h("button",{class:"sm ok",title:"Approve",onclick:e=>guard(e.target,()=>quickReview(c,"approved"))},"✓"),
+            h("button",{class:"sm no",title:"Reject",onclick:e=>guard(e.target,()=>quickReview(c,"rejected"))},"✕"),
+            h("button",{class:"sm",title:"Inspect & Pin",onclick:()=>openClipModal(c.id,load)},"Open"))));
+      return card;
+    })));
+    drawBatchBar(list);
+  }
+
+  function drawTable(list){
+    if(!list.length){body.append(h("div",{class:"card empty"},"No clips match this filter."));drawBatchBar(list);return}
+    const selAll=h("input",{type:"checkbox",checked:list.length&&list.every(c=>selected.has(c.id)),onchange:()=>{if(selAll.checked)list.forEach(c=>selected.add(c.id));else list.forEach(c=>selected.delete(c.id));draw()}});
+    body.append(h("div",{class:"card"},h("table",{},
+      h("tr",{},h("th",{},selAll),h("th",{},"Clip"),h("th",{},"Status"),h("th",{},"Source"),h("th",{},"Len"),h("th",{},"Score"),h("th",{},"Title / hook"),h("th",{},"")),
+      ...list.map(c=>{
+        const revCls={approved:"ok",rejected:"no",pending:"warn"}[c.review]||"";
+        const chk=h("input",{type:"checkbox",checked:selected.has(c.id),onchange:e=>{if(e.target.checked)selected.add(c.id);else selected.delete(c.id);drawBatchBar(list)}});
+        const mini=h("div",{class:"mini-thumb",onclick:()=>openClipModal(c.id,load)},h("img",{src:"/thumb/"+c.id+"?t="+TOKEN,alt:"#"+c.id,loading:"lazy"}));
+        return h("tr",{},
+          h("td",{},chk),
+          h("td",{},h("div",{class:"row"},mini,h("a",{href:"#",onclick:e=>{e.preventDefault();openClipModal(c.id,load)}},"#"+c.id))),
+          h("td",{},h("span",{class:"badge "+revCls},c.review),pinnedIds.has(c.id)?h("span",{class:"badge acc",style:"margin-left:4px"},"pinned"):null),
+          h("td",{class:"small"},c.source),
+          h("td",{class:"small num"},fmtSec(c.end_s-c.start_s)),
+          h("td",{class:"num"},c.score.toFixed(1)),
+          h("td",{class:"small"},h("a",{href:"#",style:"color:inherit;text-decoration:none",onclick:e=>{e.preventDefault();openClipModal(c.id,load)}},(c.title||c.hook||"(no hook)").slice(0,80))),
+          h("td",{},h("button",{class:"sm",onclick:()=>{mode="single";i=list.indexOf(c);drawControls();draw()}},"Focus")));
+      }))));
+    drawBatchBar(list);
+  }
+
+  function drawSingle(list){
+    batchMount.replaceChildren();
+    if(!list.length){state.act=null;body.append(h("div",{class:"card empty"},"Nothing "+tab+" here."));return}
+    if(i>=list.length)i=0;
+    const c=list[i];
+    const pct=Math.round(((i+1)/list.length)*100);
+    const prog=h("div",{},
+      h("div",{class:"row sp small mute",style:"margin-bottom:6px"},h("span",{class:"num"},(i+1)+" of "+list.length),h("span",{class:"num"},pct+"%")),
+      h("div",{class:"prog-wrap"},h("div",{class:"prog-fill",style:"width:"+pct+"%"})));
+    const v=h("video",{src:"/video/"+c.id+"?t="+TOKEN,controls:true,autoplay:true,loop:true,playsinline:true});
+    v.onloadedmetadata=()=>{v.playbackRate=speed};
+    const spdSeg=h("div",{class:"seg"},...[1,1.25,1.5].map(r=>h("button",{class:speed===r?"on":"",onclick:()=>{speed=r;v.playbackRate=r;drawSingleWrap()}},r+"×")));
+    const title=h("input",{type:"text",maxlength:"2200",value:c.title||c.hook||""});
+    const preview=h("div",{class:"preview-chips small mute"});
+    const syncPreview=()=>{
+      const base=title.value.trim()||(c.hook||("Highlight #"+c.id));
+      preview.replaceChildren(accts.length?h("div",{},"Will post as:"):h("div",{},"No enabled accounts yet."),
+        ...accts.slice(0,3).map(a=>h("div",{},h("b",{},a.platform),": ",(a.platform==="youtube"&&!title.value.trim()?base+" #Shorts":base).slice(0,55))));
+    };
+    title.oninput=syncPreview;syncPreview();
+    const act=async s=>{
+      const prev=c.review;
+      const t=title.value.trim();const edited=t&&t!==(c.hook||"")&&t!==(c.title||"");
+      await api("/api/clips/"+c.id,"POST",{review:s,title:edited?t:undefined});
+      c.review=s;
+      toast(s==="approved"?"Approved":"Rejected",false,"Undo",async()=>{await api("/api/clips/"+c.id,"POST",{review:prev});await load();refreshPending()});
+      if(tab!=="all"){i=Math.min(i,Math.max(0,filtered().length-1))}else{i=(i+1)%list.length}
+      drawControls();draw();refreshPending();
+    };
+    state.act=act;state.go=d=>{if(list.length){i=(i+d+list.length)%list.length;draw()}};state.focusTitle=()=>title.focus();
+    const pinAcc=h("select",{},...accts.map(a=>h("option",{value:a.id},a.label+" ("+a.platform+")")));
+    const pinAt=h("input",{type:"datetime-local",value:tomorrowMorning()});
+    const pinBtn=h("button",{class:"sm"},"Pin to slot");
+    pinBtn.onclick=()=>guard(pinBtn,async()=>{
+      if(c.review!=="approved")await api("/api/clips/"+c.id,"POST",{review:"approved"});
+      await api("/api/scheduled_posts","POST",{clip_id:c.id,account_id:pinAcc.value,post_at:pinAt.value});
+      toast("Pinned for "+pinAcc.value);await load();refreshPending();
+    });
+    const pinAllBtn=accts.length>1?h("button",{class:"sm"},"Pin to all (+2h each)"):null;
+    if(pinAllBtn)pinAllBtn.onclick=()=>guard(pinAllBtn,async()=>{
+      if(c.review!=="approved")await api("/api/clips/"+c.id,"POST",{review:"approved"});
+      const base=new Date(pinAt.value).getTime()/1000;
+      for(let k=0;k<accts.length;k++)await api("/api/scheduled_posts","POST",{clip_id:c.id,account_id:accts[k].id,post_at:base+k*7200});
+      toast("Pinned across "+accts.length+" accounts");await load();refreshPending();
+    });
+    const pinBox=accts.length?h("details",{style:"margin-top:14px"},h("summary",{class:"small"},"Pin this clip to a specific post time"),
+      h("label",{class:"f"},"Account"),pinAcc,h("label",{class:"f"},"Post at"),pinAt,
+      h("div",{class:"row",style:"margin-top:8px"},pinBtn,pinAllBtn)):null;
+    function drawSingleWrap(){
+      body.replaceChildren(prog,h("div",{class:"two"},
+        h("div",{},h("div",{class:"player"},v),h("div",{class:"row sp",style:"margin-top:8px"},h("span",{class:"small mute num"},fmtSec(c.start_s)+" – "+fmtSec(c.end_s)),spdSeg)),
+        h("div",{class:"card"},
+          h("div",{class:"row sp"},h("span",{class:"small mute num"},"#"+c.id+" · "+c.source+" · "+Math.round(c.end_s-c.start_s)+"s"),h("span",{class:"badge acc num"},"score "+c.score.toFixed(1))),
+          h("label",{class:"f"},"Title / caption"),title,preview,
+          h("label",{class:"f"},"Opening line"),h("div",{class:"small"},c.hook||"(no transcript, so hook trimming was off)"),
+          h("div",{class:"row",style:"margin-top:16px"},
+            h("button",{class:"no",onclick:e=>guard(e.target,()=>act("rejected"))},"Reject"),
+            h("button",{onclick:()=>state.go(1)},"Skip"),
+            h("button",{class:"ok",onclick:e=>guard(e.target,()=>act("approved"))},"Approve")),
+          pinBox,
+          h("div",{class:"small mute",style:"margin-top:14px"},h("kbd",{},"A")," approve · ",h("kbd",{},"R")," reject · ",h("kbd",{},"S")," skip · ",h("kbd",{},"←"),h("kbd",{},"→")," move · ",h("kbd",{},"E")," edit title"))));
+    }
+    drawSingleWrap();
+  }
+
+  function draw(){
+    body.replaceChildren();
+    const list=filtered();
+    if(mode==="grid"){state.act=null;drawGrid(list)}
+    else if(mode==="table"){state.act=null;drawTable(list)}
+    else drawSingle(list);
+  }
+  await load();
+}
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"&&state.modalOpen){closeModal();return}
+  if(state.view!=="clips"||!state.act||state.modalOpen||e.metaKey||e.ctrlKey||["INPUT","TEXTAREA","SELECT"].includes(e.target.tagName))return;
+  const k=e.key.toLowerCase();
+  if(k==="a")state.act("approved").catch(x=>toast(x.message,true));else if(k==="r")state.act("rejected").catch(x=>toast(x.message,true));
+  else if(k==="s"||k==="arrowright")state.go(1);else if(k==="arrowleft")state.go(-1);else if(k==="e"){e.preventDefault();state.focusTitle()}
+});
+
+/* ---------------- accounts ---------------- */
+async function viewAccounts(root){
+  const list=h("div");
+  async function paint(){
+    const {accounts,platforms}=await api("/api/accounts");
+    const plat=h("select",{},...Object.keys(platforms).map(p=>h("option",{value:p},p)));
+    const label=h("input",{type:"text",placeholder:"e.g. main-channel"});
+    const per=h("input",{type:"number",min:"1",max:"100",placeholder:"default"});
+    const srcf=h("input",{type:"text",placeholder:"all"});
+    const mode=h("select",{},h("option",{value:"draft"},"draft (lands in your TikTok inbox)"),h("option",{value:"direct"},"direct (private until audited)"));
+    const modeBox=h("div",{style:"display:none"},h("label",{class:"f"},"TikTok mode"),mode);
+    const help=h("div",{class:"small mute"});
+    const sync=()=>{modeBox.style.display=plat.value==="tiktok"?"block":"none";help.textContent=platforms[plat.value]};
+    plat.onchange=sync;sync();
+    const add=h("button",{class:"p"},"Add account");
+    add.onclick=()=>guard(add,async()=>{const b={platform:plat.value,label:label.value,posts_per_day:per.value||null,source:srcf.value};if(plat.value==="tiktok")b.options={mode:mode.value};
+      await api("/api/accounts","POST",b);toast("Account added. Now connect it.");await paint()});
+    const form=h("div",{class:"card",style:"max-width:640px"},h("b",{},"Add an account"),
+      h("label",{class:"f"},"Platform"),plat,help,h("label",{class:"f"},"Label"),label,
+      h("label",{class:"f"},"Posts per day (blank = default)"),per,
+      h("label",{class:"f"},"Only post clips from this stream/video name (blank = all)"),srcf,modeBox,
+      h("div",{class:"row",style:"margin-top:14px"},add));
+    list.replaceChildren(form,h("h3",{},"Your accounts"),...(accounts.length?accounts.map(accountCard):[h("div",{class:"card empty"},"No accounts yet.")]));
+  }
+  function accountCard(a){
+    const panel=h("div",{style:"display:none"});
+    const status=!a.enabled?h("span",{class:"badge"},"disabled"):a.connected?h("span",{class:"badge ok"},"connected"):h("span",{class:"badge warn"},"needs sign-in");
+    const per=h("input",{type:"number",min:"1",max:"100",value:a.posts_per_day||"",placeholder:"default",style:"width:90px"});
+    const srcf=h("input",{type:"text",value:a.source||"",placeholder:"all",style:"width:160px"});
+    const save=async ch=>{await api("/api/accounts/"+encodeURIComponent(a.id),"POST",ch);toast("Saved")};
+    per.onchange=()=>save({posts_per_day:per.value||null}).catch(e=>toast(e.message,true));
+    srcf.onchange=()=>save({source:srcf.value||null}).catch(e=>toast(e.message,true));
+    const en=h("input",{type:"checkbox",checked:a.enabled});en.onchange=()=>save({enabled:en.checked}).then(paint).catch(e=>toast(e.message,true));
+    const connect=h("button",{class:"sm",onclick:()=>{panel.style.display=panel.style.display==="none"?"block":"none";if(panel.style.display==="block")panel.replaceChildren(connectPanel(a))}},a.platform==="dryrun"?"Details":"Connect…");
+    const rm=h("button",{class:"sm d",onclick:e=>{if(confirm("Remove "+a.id+" and forget its login?"))guard(e.target,async()=>{await api("/api/accounts/"+encodeURIComponent(a.id)+"/remove","POST",{});await paint()})}},"Remove");
+    return h("div",{class:"card"},h("div",{class:"row sp"},h("div",{},h("b",{},a.label)," ",h("span",{class:"badge"},a.platform)," ",status,h("div",{class:"small mute"},a.id)),
+      h("div",{class:"row"},h("label",{class:"row small"},en,"enabled"),connect,rm)),
+      h("div",{class:"row",style:"margin-top:10px"},h("span",{class:"small mute"},"Posts/day"),per,h("span",{class:"small mute"},"Only from"),srcf),panel);
+  }
+  root.append(list);await paint();
+}
+
+function field(label,input){return h("div",{},h("label",{class:"f"},label),input)}
+function connectPanel(a){
+  const box=h("div",{style:"margin-top:12px;border-top:1px solid var(--line);padding-top:6px"});
+  const msg=h("div",{class:"small mute"});
+  const run=(btn,fn)=>guard(btn,async()=>{try{await fn()}catch(e){msg.className="err small";msg.textContent=e.message;throw e}});
+  if(a.platform==="dryrun"){box.append(h("div",{class:"small mute"},"Dry-run accounts print what they would post instead of uploading. Nothing to connect."));return box}
+  if(a.platform==="instagram"){
+    const uid=h("input",{type:"text"}),tok=h("input",{type:"text"});const b=h("button",{class:"p"},"Save and verify");
+    b.onclick=()=>run(b,async()=>{const r=await api("/api/accounts/"+encodeURIComponent(a.id)+"/auth/credentials","POST",{ig_user_id:uid.value,access_token:tok.value});toast("Connected as @"+r.username);show("accounts")});
+    box.append(h("div",{class:"small mute"},"Needs an Instagram Business or Creator account and a Meta app with content publishing. Paste a long-lived access token and the Instagram user id."),
+      field("Instagram user id",uid),field("Access token",tok),h("div",{class:"row",style:"margin-top:12px"},b),msg);return box;
+  }
+  const post=(step,body)=>api("/api/accounts/"+encodeURIComponent(a.id)+"/auth/"+step,"POST",body||{});
+  let credFields=null,saveCred=null;
+  if(a.platform==="youtube"){
+    const ta=h("textarea",{placeholder:"{ \"installed\": { … } }"});
+    credFields=h("div",{},h("div",{class:"small mute"},"In Google Cloud Console create an OAuth client of type “Desktop app”, download its JSON and paste it here."),field("Google client JSON",ta));
+    saveCred=()=>post("credentials",{client_secret_json:ta.value});
+  }else if(a.platform==="tiktok"){
+    const k=h("input",{type:"text"}),s=h("input",{type:"text"}),r=h("input",{type:"text",placeholder:"https://…"});
+    credFields=h("div",{},h("div",{class:"small mute"},"From your app at developers.tiktok.com (Login Kit + Content Posting API). The redirect URI must match the one you registered."),field("Client key",k),field("Client secret",s),field("Redirect URI",r));
+    saveCred=()=>post("credentials",{client_key:k.value,client_secret:s.value,redirect_uri:r.value});
+  }else if(a.platform==="x"){
+    const k=h("input",{type:"text"}),s=h("input",{type:"text",placeholder:"leave blank for a public client"}),r=h("input",{type:"text",placeholder:"https://…"});
+    credFields=h("div",{},h("div",{class:"small mute"},"From your app at developer.x.com (OAuth 2.0 user auth with read and write). The X API is pay-per-use, so add credits there."),field("Client ID",k),field("Client secret",s),field("Redirect URI",r));
+    saveCred=()=>post("credentials",{client_id:k.value,client_secret:s.value,redirect_uri:r.value});
+  }
+  const sv=h("button",{},a.has_credentials?"Replace app credentials":"Save app credentials");sv.onclick=()=>run(sv,async()=>{await saveCred();toast("Saved");show("accounts")});
+  const credWrap=h("details",{open:!a.has_credentials},h("summary",{},a.has_credentials?"App credentials saved":"Step 1: app credentials"),credFields,h("div",{class:"row",style:"margin-top:10px"},sv));
+  box.append(credWrap);
+  const step2=h("div",{style:"margin-top:12px"});box.append(step2,msg);
+  if(!a.has_credentials){step2.append(h("div",{class:"small mute"},"Save the app credentials first, then sign in."));return box}
+  if(a.platform==="youtube"){
+    const b=h("button",{class:"p"},"Sign in with Google");
+    b.onclick=()=>run(b,async()=>{await post("begin");msg.className="small mute";msg.textContent="Waiting for you to approve in the Google window…";
+      for(let n=0;n<150;n++){await new Promise(r=>setTimeout(r,2000));const s=await api("/api/accounts/"+encodeURIComponent(a.id)+"/auth/status");
+        if(s.state==="done"){toast("Connected");show("accounts");return}if(s.state==="error")throw new Error(s.message)}throw new Error("timed out waiting for sign-in")});
+    step2.append(h("div",{class:"small mute"},"A Google window opens on this computer. Choose the channel to post to."),h("div",{class:"row",style:"margin-top:10px"},b));
+  }else{
+    const link=h("div",{class:"small",style:"margin-top:8px"});
+    const pasted=h("input",{type:"text",placeholder:"paste the full address you landed on"});
+    const b1=h("button",{class:"p"},"Get login link"),b2=h("button",{},"Finish sign-in");
+    b1.onclick=()=>run(b1,async()=>{const r=await post("begin");link.replaceChildren(h("a",{href:r.url,target:"_blank",rel:"noopener"},"Open the login page"),h("span",{class:"mute"}," → approve → copy the address of the page you end up on and paste it below."))});
+    b2.onclick=()=>run(b2,async()=>{await post("finish",{pasted:pasted.value});toast("Connected");show("accounts")});
+    step2.append(h("div",{class:"row"},b1),link,field("Address after approving",pasted),h("div",{class:"row",style:"margin-top:10px"},b2));
+  }
+  return box;
+}
+
+/* ---------------- posting ---------------- */
+async function viewPosting(root){
+  const box=h("div");root.append(box);
+  let dry=true;
+  async function paint(){
+    const [jobs,plan,posts,pinned]=await Promise.all([api("/api/jobs"),api("/api/plan"),api("/api/posts"),api("/api/scheduled_posts")]);
+    const run=jobs.find(j=>j.kind==="post"&&j.status==="running");
+    const chk=h("input",{type:"checkbox",checked:dry,disabled:!!run});chk.onchange=()=>{dry=chk.checked};
+    const btn=run?h("button",{class:"d",onclick:e=>guard(e.target,async()=>{await api("/api/jobs/"+run.id+"/stop","POST",{});toast("Stopped");await paint()})},"Stop posting")
+      :h("button",{class:"p",onclick:e=>guard(e.target,async()=>{await api("/api/jobs","POST",{kind:"post",dry_run:dry});toast(dry?"Dry run started":"Posting started");await paint()})},"Start posting");
+    const now=new Date(plan.now);
+    const waitingPinned=(pinned||[]).filter(p=>p.status==="pending");
+    const clipLink=id=>h("a",{href:"#",onclick:e=>{e.preventDefault();openClipModal(id,paint)}},"#"+id);
+    box.replaceChildren(
+      h("div",{class:"card"},h("div",{class:"row sp"},h("div",{},h("b",{},"Posting worker")," ",h("span",{class:"badge "+(run?"warn":"")},run?h("span",{class:"dot pulse"}):null,run?"running":"stopped"),
+        h("div",{class:"small mute"},"Posts approved clips at each account’s planned times. Keep this app open while it runs.")),btn),
+        h("div",{class:"chk"},chk,h("div",{},"Dry run",h("div",{class:"small mute"},"Print what would be posted without uploading anything. Untick for real posting."))),
+        run?h("pre",{},run.tail.join("\n")||"(no output yet)"):null),
+      waitingPinned.length?h("h3",{},"Pinned posts"):null,
+      waitingPinned.length?h("div",{class:"card"},h("table",{},h("tr",{},h("th",{},"Clip"),h("th",{},"Account"),h("th",{},"Post at"),h("th",{},"")),
+        ...waitingPinned.map(p=>h("tr",{},h("td",{},clipLink(p.clip_id)," ",h("span",{class:"mute small"},(p.title||p.hook||"").slice(0,50))),h("td",{},p.account_id),
+          h("td",{class:"num"},when(p.post_at)),h("td",{},h("button",{class:"sm d",onclick:e=>guard(e.target,async()=>{await api("/api/scheduled_posts/"+p.id+"/cancel","POST",{});toast("Cancelled");await paint()})},"Cancel")))))):null,
+      h("h3",{},"Today’s plan"),
+      plan.accounts.length?h("div",{class:"card"},h("table",{},h("tr",{},h("th",{},"Account"),h("th",{},"Planned times"),h("th",{},"Posted")),
+        ...plan.accounts.map(a=>h("tr",{},h("td",{},a.id," ",a.enabled?null:h("span",{class:"badge"},"disabled")),
+          h("td",{class:"chips"},...a.slots.map((s,ix)=>h("span",{class:new Date(s)<now||ix<a.posted_today?"past":""},hm(s)))),h("td",{class:"num"},a.posted_today+" / "+a.slots.length))))):h("div",{class:"card empty"},"Add an account first."),
+      plan.up_next&&plan.up_next.length?h("h3",{},"Up next"):null,
+      plan.up_next&&plan.up_next.length?h("div",{class:"card"},h("table",{},h("tr",{},h("th",{},"Time"),h("th",{},"Account"),h("th",{},"Clip"),h("th",{},"Type")),
+        ...plan.up_next.map(u=>h("tr",{},h("td",{class:"num"},hm(u.time)),h("td",{},u.account_id),
+          h("td",{},clipLink(u.clip_id)," ",h("span",{class:"mute small"},(u.title||"").slice(0,45))),
+          h("td",{},h("span",{class:"badge "+(u.pinned?"acc":"")},u.pinned?"pinned":"auto")))))):null,
+      h("h3",{},"Recent posts"),
+      posts.length?h("div",{class:"card"},h("table",{},h("tr",{},h("th",{},"Clip"),h("th",{},"Account"),h("th",{},"Status"),h("th",{},"Link"),h("th",{},"When")),
+        ...posts.map(p=>h("tr",{},h("td",{},clipLink(p.clip_id)," ",h("span",{class:"mute small"},(p.title||p.hook||"").slice(0,50))),h("td",{},p.account_id),
+          h("td",{},h("span",{class:"badge "+(p.status==="posted"?"ok":p.status==="failed"?"no":"warn")},p.status)),
+          h("td",{},/^https?:/.test(p.url||"")?h("a",{href:p.url,target:"_blank",rel:"noopener"},"open"):(p.url||"")),h("td",{class:"num"},when(p.posted_at)))))):h("div",{class:"card empty"},"Nothing posted yet.")
+    );
+  }
+  await paint();every(5000,paint);
+}
+
+/* ---------------- settings ---------------- */
+async function viewSettings(root){
+  const {schema,values}=await api("/api/settings");
+  const inputs={},groups=[];
+  for(const f of schema){
+    let g=groups.find(x=>x.name===f.group);if(!g){g={name:f.group,items:[]};groups.push(g)}
+    let el;
+    if(f.type==="bool"){el=h("input",{type:"checkbox",checked:values[f.key]});g.items.push(h("div",{class:"chk"},el,h("div",{},f.label,f.help?h("div",{class:"small mute"},f.help):null)))}
+    else{
+      if(f.type==="choice")el=h("select",{},...f.choices.map(c=>h("option",{value:c,selected:c===values[f.key]},c)));
+      else if(f.type==="int"||f.type==="float")el=h("input",{type:"number",step:f.type==="int"?"1":"0.1",min:f.min,max:f.max,value:values[f.key]});
+      else el=h("input",{type:"text",value:values[f.key]==null?"":values[f.key]});
+      g.items.push(h("div",{},h("label",{class:"f"},f.label),el,f.help?h("div",{class:"small mute"},f.help):null));
+    }
+    inputs[f.key]=[f,el];
+  }
+  const msg=h("div");const save=h("button",{class:"p"},"Save settings");
+  save.onclick=()=>guard(save,async()=>{const b={};for(const[k,[f,el]]of Object.entries(inputs))b[k]=f.type==="bool"?el.checked:el.value;
+    try{await api("/api/settings","POST",b);msg.className="small mute";msg.textContent="Saved. Applies to jobs you start from now on.";toast("Settings saved")}catch(e){msg.className="err";msg.textContent=e.message;throw e}});
+  root.append(...groups.map(g=>h("div",{class:"card",style:"max-width:660px"},h("b",{},g.name),...g.items)),h("div",{class:"row"},save),msg);
+}
+
+const VIEWS_FN={dashboard:viewDashboard,newjob:viewNewJob,clips:viewClips,posting:viewPosting,accounts:viewAccounts,settings:viewSettings};
+show((location.hash||"#dashboard").slice(1));
+</script></body></html>
